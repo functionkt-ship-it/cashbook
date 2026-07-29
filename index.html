@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CASH BOOK">
+<meta name="theme-color" content="#FF8A3D">
+<title>CASH BOOK | 現金出納帳</title>
+<style>
+  :root {
+    --primary: #FF9F43;
+    --primary-dark: #F2784B;
+    --bg: #F4F5F7;
+    --card-bg: #FFFFFF;
+    --text: #2D2D2D;
+    --text-sub: #8E8E93;
+    --border: #E8E8EC;
+    --income: #21BF73;
+    --expense: #FF6B6B;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(0,0,0,0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    position: relative;
+    padding-bottom: 78px;
+  }
+
+  /* ===== Header ===== */
+  .app-header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    padding: 18px 18px 22px;
+    border-radius: 0 0 20px 20px;
+    box-shadow: var(--shadow);
+  }
+  .app-header .header-title {
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .app-header .header-client {
+    font-size: 12px;
+    opacity: 0.9;
+    margin-bottom: 14px;
+  }
+  .app-header .balance-label {
+    font-size: 12px;
+    opacity: 0.9;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .app-header .balance-value {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+
+  /* ===== Main / Tabs ===== */
+  main { flex: 1; padding: 12px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .card p.help {
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  /* ===== Toggle group (income/expense, csv format) ===== */
+  .toggle-group {
+    display: flex;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 16px;
+    gap: 4px;
+  }
+  .toggle-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 8px;
+    color: var(--text-sub);
+    cursor: pointer;
+  }
+  .toggle-btn.active.expense { background: var(--expense); color: #fff; }
+  .toggle-btn.active.income { background: var(--income); color: #fff; }
+  .toggle-btn.active.format { background: var(--primary); color: #fff; }
+
+  /* ===== Amount field (standalone, e.g. settings/modal) ===== */
+  .amount-field {
+    display: flex;
+    align-items: center;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+  }
+  .amount-field:focus-within { border-color: var(--primary); }
+  .amount-field .yen {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-right: 6px;
+  }
+  .amount-field input {
+    border: none;
+    outline: none;
+    font-size: 26px;
+    font-weight: 800;
+    width: 100%;
+    text-align: right;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+  }
+
+  /* ===== 記帳タブ：日付・今日・金額を1行に ===== */
+  .entry-top-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: stretch;
+  }
+  .entry-top-row .date-input {
+    flex: 0 0 116px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+    min-width: 0;
+  }
+  .entry-top-row .today-btn {
+    flex: 0 0 auto;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    cursor: pointer;
+  }
+  .entry-top-row .amount-field {
+    flex: 1;
+    margin-bottom: 0;
+    min-width: 0;
+    padding: 4px 10px;
+  }
+  .entry-top-row .amount-field input { font-size: 20px; }
+
+  /* ===== Account chips ===== */
+  .field-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+    display: block;
+  }
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .chip {
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .chip.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  /* ===== Field group ===== */
+  .field-group { margin-bottom: 14px; }
+  .field-group:last-child { margin-bottom: 0; }
+  .field-group input[type="text"],
+  .field-group input[type="date"],
+  .field-group select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+  }
+
+  /* ===== Inline form (新規取引先 / 科目追加など) ===== */
+  .inline-form {
+    margin-top: 10px;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .inline-form input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .inline-form-actions { display: flex; gap: 8px; }
+  .inline-form-actions button { flex: 1; }
+
+  /* ===== Balance preview ===== */
+  .balance-preview {
+    text-align: center;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.6;
+  }
+  .balance-preview strong {
+    display: block;
+    font-size: 22px;
+    color: var(--text);
+    margin-top: 2px;
+  }
+  .balance-preview strong.negative { color: var(--expense); }
+
+  /* ===== Buttons ===== */
+  .primary-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .primary-btn:active { background: var(--primary-dark); }
+  .secondary-btn {
+    width: 100%;
+    padding: 12px;
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    font-family: inherit;
+    display: block;
+    text-align: center;
+  }
+  .danger-btn {
+    width: 100%;
+    padding: 12px;
+    background: #fff;
+    color: var(--expense);
+    border: 1px solid var(--expense);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    font-family: inherit;
+  }
+
+  /* ===== Lists (recent entries / accounts / partners) ===== */
+  .entry-list, .editable-list { list-style: none; }
+  .entry-list li, .editable-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .entry-list li:last-child, .editable-list li:last-child { border-bottom: none; }
+  .entry-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .entry-meta .entry-date { font-size: 11px; color: var(--text-sub); }
+  .entry-meta .entry-account { font-weight: 700; }
+  .entry-meta .entry-desc { font-size: 11px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry-amount { font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .entry-amount.income { color: var(--income); }
+  .entry-amount.expense { color: var(--expense); }
+  .entry-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .icon-btn {
+    border: none;
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-sub);
+  }
+
+  /* ===== Icons (line-style SVG) ===== */
+  .icon-svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon-btn .icon-svg { width: 15px; height: 15px; }
+  .nav-item .icon-svg { width: 22px; height: 22px; }
+  .header-title .icon-svg { width: 22px; height: 22px; stroke-width: 1.8; }
+  .btn-icon-svg { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+
+  /* ===== 仕訳帳タブ ===== */
+  .month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .month-nav .month-label {
+    font-size: 16px;
+    font-weight: 800;
+    flex: 1;
+    text-align: center;
+  }
+  .month-nav button {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filter-row { display: flex; gap: 8px; margin-top: 8px; }
+  .filter-row select {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+  }
+  #journal-search {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+
+  /* ===== Tables (CSV preview) ===== */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 660px; }
+  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-sub); font-weight: 700; font-size: 11px; }
+
+  /* ===== 仕訳帳 明細リスト ===== */
+  .journal-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .journal-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border-left: 4px solid var(--border);
+    cursor: pointer;
+  }
+  .journal-item.income { border-left-color: var(--income); }
+  .journal-item.expense { border-left-color: var(--expense); }
+  .journal-item:active { background: #ececec; }
+  .journal-date-col {
+    flex: 0 0 auto;
+    width: 38px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .journal-date-md { display: block; font-size: 13px; font-weight: 800; }
+  .journal-date-wd { display: block; font-size: 10px; color: var(--text-sub); }
+  .journal-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .journal-row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .journal-account { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .journal-amount { font-size: 16px; font-weight: 800; white-space: nowrap; flex: 0 0 auto; }
+  .journal-amount.income { color: var(--income); }
+  .journal-amount.expense { color: var(--expense); }
+  .journal-row2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .journal-sub { font-size: 12px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .journal-balance { font-size: 11px; color: var(--text-sub); white-space: nowrap; flex: 0 0 auto; }
+
+  /* ===== Bottom Nav ===== */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    z-index: 50;
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 2px 6px;
+    border: none;
+    background: none;
+    color: var(--text-sub);
+    font-size: 10px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .nav-item .icon { display: flex; }
+  .nav-item.active { color: var(--primary-dark); font-weight: 800; }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    padding: 20px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 14px; font-size: 16px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions button { flex: 1; margin-top: 0; }
+
+  /* ===== CSV ===== */
+  .period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .period-row input[type="date"] {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .csv-preview-wrapper { overflow-x: auto; margin-bottom: 12px; }
+
+  /* ===== Misc ===== */
+  .hidden { display: none !important; }
+  .empty-state {
+    text-align: center;
+    color: var(--text-sub);
+    font-size: 13px;
+    padding: 20px 0;
+  }
+  .toast {
+    position: fixed;
+    bottom: 86px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30,30,30,0.92);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 20px;
+    font-size: 13px;
+    z-index: 200;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Header ===== -->
+  <header class="app-header">
+    <div class="header-title"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> CASH BOOK</div>
+    <div class="header-client" id="header-client">サンプル株式会社</div>
+    <span class="balance-label">現在の残高</span>
+    <span class="balance-value" id="header-balance">¥0</span>
+  </header>
+
+  <main>
+    <!-- ===== 記帳タブ ===== -->
+    <section id="tab-entry" class="tab-content active">
+      <div class="card">
+        <div class="toggle-group" id="type-toggle">
+          <button type="button" class="toggle-btn expense active" data-type="expense">支出（出金）</button>
+          <button type="button" class="toggle-btn income" data-type="income">収入（入金）</button>
+        </div>
+
+        <div class="entry-top-row">
+          <input type="date" id="entry-date" class="date-input">
+          <button type="button" id="today-btn" class="today-btn">今日</button>
+          <div class="amount-field">
+            <span class="yen">¥</span>
+            <input type="text" inputmode="numeric" id="entry-amount" placeholder="0">
+          </div>
+        </div>
+
+        <span class="field-label">科目</span>
+        <div class="chip-list" id="account-chips"></div>
+
+        <div class="field-group">
+          <span class="field-label">取引先</span>
+          <select id="entry-partner"></select>
+          <div class="inline-form hidden" id="new-partner-form">
+            <input type="text" id="new-partner-invoice" placeholder="インボイス登録番号（任意・Tは省略可）">
+            <input type="text" id="new-partner-name" placeholder="取引先名">
+            <div class="inline-form-actions">
+              <button type="button" class="secondary-btn" id="cancel-partner-btn" style="margin-top:0;">キャンセル</button>
+              <button type="button" class="primary-btn" id="add-partner-btn">追加</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">適用（メモ）</span>
+          <div class="chip-list" id="description-chips"></div>
+          <input type="text" id="entry-description" placeholder="例：6月分売上">
+        </div>
+
+        <div class="balance-preview">
+          この記帳を保存すると、残高は
+          <strong id="balance-preview-amount">¥0</strong>
+          になります
+        </div>
+
+        <button type="button" class="primary-btn" id="save-entry-btn">保存する</button>
+      </div>
+
+      <div class="card">
+        <h3>最近の記帳</h3>
+        <ul class="entry-list" id="recent-entries-list"></ul>
+      </div>
+    </section>
+
+    <!-- ===== 仕訳帳タブ ===== -->
+    <section id="tab-journal" class="tab-content">
+      <div class="card">
+        <div class="month-nav">
+          <button type="button" id="prev-month">◀</button>
+          <span class="month-label" id="current-month-label">2026年6月</span>
+          <button type="button" id="next-month">▶</button>
+        </div>
+        <button type="button" class="secondary-btn" id="toggle-all-period-btn" style="margin-top:0;">全期間を表示</button>
+        <input type="text" id="journal-search" placeholder="取引先・摘要・科目で検索">
+        <div class="filter-row">
+          <select id="filter-type">
+            <option value="all">収支：すべて</option>
+            <option value="income">収入のみ</option>
+            <option value="expense">支出のみ</option>
+          </select>
+          <select id="filter-account">
+            <option value="all">科目：すべて</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <ul class="journal-list" id="journal-list"></ul>
+      </div>
+    </section>
+
+    <!-- ===== 科目設定タブ ===== -->
+    <section id="tab-accounts" class="tab-content">
+      <div class="card">
+        <h3>収入科目</h3>
+        <ul class="editable-list" id="income-accounts-list"></ul>
+        <div class="inline-form">
+          <input type="text" id="new-income-account" placeholder="新しい収入科目名">
+          <button type="button" class="primary-btn" id="add-income-account-btn">追加</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>支出科目</h3>
+        <ul class="editable-list" id="expense-accounts-list"></ul>
+        <div class="inline-form">
+          <input type="text" id="new-expense-account" placeholder="新しい支出科目名">
+          <button type="button" class="primary-btn" id="add-expense-account-btn">追加</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>よく使う摘要</h3>
+        <p class="help">記帳タブの「適用（メモ）」欄にチップとして表示され、タップで入力できます。</p>
+        <ul class="editable-list" id="descriptions-list"></ul>
+        <div class="inline-form">
+          <input type="text" id="new-description" placeholder="新しい摘要（例：交通費精算）">
+          <button type="button" class="primary-btn" id="add-description-btn">追加</button>
+        </div>
+      </div>
+      <div class="card">
+        <p class="help">※ ここで設定した科目名が、CSV出力時の勘定科目名としてそのまま使われます。</p>
+      </div>
+    </section>
+
+    <!-- ===== 取引先タブ ===== -->
+    <section id="tab-partners" class="tab-content">
+      <div class="card">
+        <h3>取引先一覧</h3>
+        <ul class="editable-list" id="partners-list"></ul>
+        <div class="inline-form">
+          <input type="text" id="new-partner-name-direct" placeholder="取引先名">
+          <input type="text" id="new-partner-invoice-direct" placeholder="インボイス登録番号（任意・Tは省略可）">
+          <button type="button" class="primary-btn" id="add-partner-direct-btn">追加</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CSV出力タブ ===== -->
+    <section id="tab-csv" class="tab-content">
+      <div class="card">
+        <h3>出力形式</h3>
+        <div class="toggle-group" id="csv-format-toggle">
+          <button type="button" class="toggle-btn format active" data-format="tkc">TKC FX形式</button>
+          <button type="button" class="toggle-btn format" data-format="mf">MFクラウド会計形式</button>
+        </div>
+        <h3>対象期間</h3>
+        <div class="period-row">
+          <input type="date" id="csv-start-date">
+          <span>〜</span>
+          <input type="date" id="csv-end-date">
+        </div>
+        <button type="button" class="primary-btn" id="csv-preview-btn">プレビュー表示</button>
+      </div>
+
+      <div class="card hidden" id="csv-preview-card">
+        <h3>プレビュー（<span id="csv-preview-count">0</span>件）</h3>
+        <div class="csv-preview-wrapper">
+          <table id="csv-preview-table"></table>
+        </div>
+        <button type="button" class="primary-btn" id="csv-download-btn">CSVをダウンロード</button>
+      </div>
+    </section>
+
+    <!-- ===== 設定タブ ===== -->
+    <section id="tab-settings" class="tab-content">
+      <div class="card">
+        <h3>顧問先情報</h3>
+        <div class="field-group">
+          <span class="field-label">顧問先名</span>
+          <input type="text" id="setting-client-name">
+        </div>
+        <div class="field-group">
+          <span class="field-label">現金科目名</span>
+          <input type="text" id="setting-cash-account-name">
+        </div>
+        <div class="field-group">
+          <span class="field-label">期首日</span>
+          <input type="date" id="setting-fiscal-start-date">
+        </div>
+        <div class="field-group">
+          <span class="field-label">期首残高</span>
+          <div class="amount-field">
+            <span class="yen">¥</span>
+            <input type="text" inputmode="numeric" id="setting-opening-balance">
+          </div>
+        </div>
+        <button type="button" class="primary-btn" id="save-settings-btn">保存する</button>
+      </div>
+
+      <div class="card">
+        <h3>データのバックアップ</h3>
+        <p class="help">端末を変更する場合などは、JSONファイルでデータを書き出し・読み込みできます。</p>
+        <button type="button" class="secondary-btn" id="export-json-btn" style="margin-top:0;"><svg class="icon-svg btn-icon-svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>JSONバックアップを書き出す</button>
+        <label class="secondary-btn" for="import-json-input" style="cursor:pointer;"><svg class="icon-svg btn-icon-svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>JSONバックアップを読み込む</label>
+        <input type="file" id="import-json-input" accept="application/json" class="hidden">
+      </div>
+
+      <div class="card">
+        <h3>データの初期化</h3>
+        <p class="help">すべての記帳・科目・取引先がサンプルデータに戻ります。この操作は取り消せません。</p>
+        <button type="button" class="danger-btn" id="reset-data-btn">全データを初期化する</button>
+      </div>
+
+      <div class="card">
+        <h3>このアプリについて</h3>
+        <p class="help">
+          顧問先向け 簡易CASH BOOKプロトタイプ（v1）<br>
+          データはこの端末のブラウザ内（localStorage）にのみ保存されます。他の端末とは自動で同期されません。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Bottom Nav ===== -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-tab="entry"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span>記帳</span></button>
+    <button type="button" class="nav-item" data-tab="journal"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span><span>仕訳帳</span></button>
+    <button type="button" class="nav-item" data-tab="accounts"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42Z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg></span><span>科目</span></button>
+    <button type="button" class="nav-item" data-tab="partners"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>取引先</span></button>
+    <button type="button" class="nav-item" data-tab="csv"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span><span>CSV</span></button>
+    <button type="button" class="nav-item" data-tab="settings"><span class="icon"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span>設定</span></button>
+  </nav>
+</div>
+
+<!-- ===== Modal ===== -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button type="button" id="modal-cancel" class="secondary-btn">キャンセル</button>
+      <button type="button" id="modal-confirm" class="primary-btn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     ストレージ
+     - 通常はブラウザの localStorage に保存（キー: cashbook_v1）
+     - サンドボックス等で localStorage が使えない場合はメモリにフォールバック
+  ========================================================= */
+  var STORAGE_KEY = 'cashbook_v1';
+
+  function getStorage() {
+    try {
+      var testKey = '__cashbook_test__';
+      window.localStorage.setItem(testKey, '1');
+      window.localStorage.removeItem(testKey);
+      return window.localStorage;
+    } catch (e) {
+      if (!window.__memoryStorage) {
+        window.__memoryStorage = {
+          _data: {},
+          getItem: function (k) {
+            return Object.prototype.hasOwnProperty.call(this._data, k) ? this._data[k] : null;
+          },
+          setItem: function (k, v) { this._data[k] = String(v); },
+          removeItem: function (k) { delete this._data[k]; }
+        };
+      }
+      return window.__memoryStorage;
+    }
+  }
+
+  /* =========================================================
+     初期データ
+  ========================================================= */
+  function defaultData() {
+    return {
+      meta: {
+        clientName: 'サンプル株式会社',
+        cashAccountName: '現金',
+        fiscalStartDate: '2026-04-01',
+        openingBalance: 100000
+      },
+      incomeAccounts: ['売上高', '雑収入'],
+      expenseAccounts: ['仕入高', '消耗品費', '旅費交通費', '通信費', '水道光熱費', '地代家賃', '接待交際費', '支払手数料', '雑費'],
+      partners: [
+        { id: 'p_001', name: '〇〇商店', invoiceNumber: 'T1234567890123' },
+        { id: 'p_002', name: '△△文具店', invoiceNumber: '' },
+        { id: 'p_003', name: '□□タクシー', invoiceNumber: '' }
+      ],
+      descriptions: ['交通費精算', '消耗品購入', '振込手数料'],
+      entries: [
+        { id: 'e_001', date: '2026-06-01', type: 'income', account: '売上高', partnerId: 'p_001', description: '6月分売上', amount: 80000 },
+        { id: 'e_002', date: '2026-06-02', type: 'expense', account: '消耗品費', partnerId: 'p_002', description: 'コピー用紙ほか', amount: 3200 },
+        { id: 'e_003', date: '2026-06-03', type: 'expense', account: '旅費交通費', partnerId: 'p_003', description: '取引先訪問', amount: 1800 },
+        { id: 'e_004', date: '2026-06-05', type: 'income', account: '雑収入', partnerId: '', description: '預金利息', amount: 120 }
+      ]
+    };
+  }
+
+  function mergeWithDefaults(parsed) {
+    var def = defaultData();
+    parsed = parsed || {};
+    return {
+      meta: Object.assign({}, def.meta, parsed.meta || {}),
+      incomeAccounts: Array.isArray(parsed.incomeAccounts) ? parsed.incomeAccounts : def.incomeAccounts,
+      expenseAccounts: Array.isArray(parsed.expenseAccounts) ? parsed.expenseAccounts : def.expenseAccounts,
+      partners: Array.isArray(parsed.partners) ? parsed.partners : def.partners,
+      descriptions: Array.isArray(parsed.descriptions) ? parsed.descriptions : def.descriptions,
+      entries: Array.isArray(parsed.entries) ? parsed.entries : def.entries
+    };
+  }
+
+  function loadState() {
+    var storage = getStorage();
+    var raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return defaultData();
+    try {
+      return mergeWithDefaults(JSON.parse(raw));
+    } catch (e) {
+      console.warn('保存データの読み込みに失敗したため初期データを使用します', e);
+      return defaultData();
+    }
+  }
+
+  function saveState() {
+    getStorage().setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  /* =========================================================
+     状態
+  ========================================================= */
+  var state = loadState();
+  var ui = {
+    currentTab: 'entry',
+    entryType: 'expense',
+    entryAccount: state.expenseAccounts[0] || '',
+    showNewPartnerForm: false,
+    journalMonth: todayStr().slice(0, 7),
+    journalAllPeriod: false,
+    journalKeyword: '',
+    journalType: 'all',
+    journalAccount: 'all',
+    csvFormat: 'tkc',
+    csvRows: null
+  };
+
+  /* =========================================================
+     ユーティリティ
+  ========================================================= */
+  function uid(prefix) {
+    return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function todayStr() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function formatCurrency(n) {
+    var sign = n < 0 ? '-' : '';
+    return sign + '¥' + Math.abs(Math.round(n)).toLocaleString('ja-JP');
+  }
+
+  function formatNumber(n) {
+    return Math.round(n).toLocaleString('ja-JP');
+  }
+
+  function parseAmount(str) {
+    var digits = String(str == null ? '' : str).replace(/[^0-9]/g, '');
+    return digits ? parseInt(digits, 10) : 0;
+  }
+
+  function formatDateLabel(dateStr) {
+    var parts = dateStr.split('-');
+    return parts[0] + '/' + parts[1] + '/' + parts[2];
+  }
+
+  var ICON_EDIT = '<svg class="icon-svg" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z"/></svg>';
+  var ICON_DELETE = '<svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+
+  var WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
+  function formatDateShort(dateStr) {
+    var parts = dateStr.split('-').map(Number);
+    var d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return { md: parts[1] + '/' + parts[2], wd: WEEKDAY_LABELS[d.getDay()] };
+  }
+
+  function formatMonthLabel(monthStr) {
+    var parts = monthStr.split('-');
+    return parts[0] + '年' + parseInt(parts[1], 10) + '月';
+  }
+
+  function shiftMonth(monthStr, diff) {
+    var parts = monthStr.split('-').map(Number);
+    var d = new Date(parts[0], parts[1] - 1 + diff, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function getPartner(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.partners.length; i++) {
+      if (state.partners[i].id === id) return state.partners[i];
+    }
+    return null;
+  }
+
+  function normalizeInvoiceNumber(input) {
+    if (!input) return '';
+    var s = String(input).trim();
+    if (/^[tT]/.test(s)) s = s.slice(1);
+    s = s.replace(/[^0-9]/g, '');
+    if (!s) return '';
+    return 'T' + s;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var toastTimer = null;
+  function showToast(message) {
+    var toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  }
+
+  /* =========================================================
+     残高計算
+     - 日付昇順（同日内は入力順）に並べ、期首残高からの累積残高を付与
+  ========================================================= */
+  function getEntriesWithBalance() {
+    var sorted = state.entries.map(function (e, idx) {
+      var copy = Object.assign({}, e);
+      copy._idx = idx;
+      return copy;
+    }).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a._idx - b._idx;
+    });
+
+    var balance = state.meta.openingBalance;
+    return sorted.map(function (e) {
+      balance += e.type === 'income' ? e.amount : -e.amount;
+      var copy = Object.assign({}, e);
+      copy.balance = balance;
+      return copy;
+    });
+  }
+
+  function getCurrentBalance() {
+    var list = getEntriesWithBalance();
+    return list.length ? list[list.length - 1].balance : state.meta.openingBalance;
+  }
+
+  /* =========================================================
+     モーダル（編集系の共通UI）
+  ========================================================= */
+  function openModal(title, bodyHtml, onConfirm) {
+    var overlay = document.getElementById('modal-overlay');
+    var confirmBtn = document.getElementById('modal-confirm');
+    var cancelBtn = document.getElementById('modal-cancel');
+
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = bodyHtml;
+    overlay.classList.remove('hidden');
+
+    function cleanup() {
+      overlay.classList.add('hidden');
+      confirmBtn.removeEventListener('click', onConfirmHandler);
+      cancelBtn.removeEventListener('click', onCancelHandler);
+      overlay.removeEventListener('click', onOverlayClick);
+    }
+    function onConfirmHandler() {
+      var result = onConfirm ? onConfirm() : true;
+      if (result !== false) cleanup();
+    }
+    function onCancelHandler() { cleanup(); }
+    function onOverlayClick(ev) { if (ev.target === overlay) cleanup(); }
+
+    confirmBtn.addEventListener('click', onConfirmHandler);
+    cancelBtn.addEventListener('click', onCancelHandler);
+    overlay.addEventListener('click', onOverlayClick);
+  }
+
+  /* =========================================================
+     画面描画
+  ========================================================= */
+  function render() {
+    renderHeader();
+    renderEntryTab();
+    renderJournalTab();
+    renderAccountsTab();
+    renderPartnersTab();
+    renderCsvTab();
+    renderSettingsTab();
+  }
+
+  function renderHeader() {
+    document.getElementById('header-client').textContent = state.meta.clientName;
+    document.getElementById('header-balance').textContent = formatCurrency(getCurrentBalance());
+  }
+
+  function switchTab(tab) {
+    ui.currentTab = tab;
+    document.querySelectorAll('.tab-content').forEach(function (el) {
+      el.classList.toggle('active', el.id === 'tab-' + tab);
+    });
+    document.querySelectorAll('.nav-item').forEach(function (el) {
+      el.classList.toggle('active', el.dataset.tab === tab);
+    });
+  }
+
+  /* ---------- 記帳タブ ---------- */
+  function renderEntryTab() {
+    document.querySelectorAll('#type-toggle .toggle-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.type === ui.entryType);
+    });
+
+    var accounts = ui.entryType === 'income' ? state.incomeAccounts : state.expenseAccounts;
+    if (accounts.indexOf(ui.entryAccount) === -1) {
+      ui.entryAccount = accounts[0] || '';
+    }
+
+    var chipList = document.getElementById('account-chips');
+    if (accounts.length) {
+      chipList.innerHTML = accounts.map(function (acc) {
+        var active = acc === ui.entryAccount ? ' active' : '';
+        return '<button type="button" class="chip' + active + '" data-account="' + escapeHtml(acc) + '">' + escapeHtml(acc) + '</button>';
+      }).join('');
+    } else {
+      chipList.innerHTML = '<span class="empty-state">科目が登録されていません（科目タブで追加してください）</span>';
+    }
+
+    var select = document.getElementById('entry-partner');
+    var currentValue = select.value;
+    var options = '<option value="">（取引先なし）</option>';
+    state.partners.forEach(function (p) {
+      options += '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>';
+    });
+    options += '<option value="__new__">＋ 新しい取引先を追加...</option>';
+    select.innerHTML = options;
+    var stillExists = Array.prototype.some.call(select.options, function (o) { return o.value === currentValue; });
+    if (currentValue && stillExists) select.value = currentValue;
+
+    document.getElementById('new-partner-form').classList.toggle('hidden', !ui.showNewPartnerForm);
+
+    renderDescriptionChips();
+
+    var dateInput = document.getElementById('entry-date');
+    if (!dateInput.value) dateInput.value = todayStr();
+
+    updateBalancePreview();
+    renderRecentEntries();
+  }
+
+  function updateBalancePreview() {
+    var amount = parseAmount(document.getElementById('entry-amount').value);
+    var current = getCurrentBalance();
+    var preview = ui.entryType === 'income' ? current + amount : current - amount;
+    var el = document.getElementById('balance-preview-amount');
+    el.textContent = formatCurrency(preview);
+    el.classList.toggle('negative', preview < 0);
+  }
+
+  function renderDescriptionChips() {
+    var chipList = document.getElementById('description-chips');
+    if (!chipList) return;
+    if (state.descriptions.length) {
+      chipList.innerHTML = state.descriptions.map(function (desc) {
+        return '<button type="button" class="chip" data-description="' + escapeHtml(desc) + '">' + escapeHtml(desc) + '</button>';
+      }).join('');
+    } else {
+      chipList.innerHTML = '';
+    }
+  }
+
+  function renderRecentEntries() {
+    var list = getEntriesWithBalance();
+    var recent = list.slice(-5).reverse();
+    var container = document.getElementById('recent-entries-list');
+
+    if (!recent.length) {
+      container.innerHTML = '<li class="empty-state" style="display:block; width:100%;">まだ記帳がありません</li>';
+      return;
+    }
+
+    container.innerHTML = recent.map(function (e) {
+      var partner = getPartner(e.partnerId);
+      var sign = e.type === 'income' ? '+' : '-';
+      var descHtml = e.description ? '<span class="entry-desc">' + escapeHtml(e.description) + '</span>' : '';
+      var partnerLabel = partner ? ' / ' + escapeHtml(partner.name) : '';
+      return '' +
+        '<li>' +
+          '<div class="entry-meta">' +
+            '<span class="entry-date">' + formatDateLabel(e.date) + '</span>' +
+            '<span class="entry-account">' + escapeHtml(e.account) + partnerLabel + '</span>' +
+            descHtml +
+          '</div>' +
+          '<span class="entry-amount ' + e.type + '">' + sign + formatNumber(e.amount) + '</span>' +
+        '</li>';
+    }).join('');
+  }
+
+  function initEntryTab() {
+    document.querySelectorAll('#type-toggle .toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.entryType = btn.dataset.type;
+        renderEntryTab();
+      });
+    });
+
+    document.getElementById('account-chips').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.chip');
+      if (!btn) return;
+      ui.entryAccount = btn.dataset.account;
+      renderEntryTab();
+    });
+
+    document.getElementById('description-chips').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.chip');
+      if (!btn) return;
+      document.getElementById('entry-description').value = btn.dataset.description;
+    });
+
+    var amountInput = document.getElementById('entry-amount');
+    amountInput.addEventListener('input', function () {
+      var num = parseAmount(amountInput.value);
+      amountInput.value = num ? formatNumber(num) : '';
+      updateBalancePreview();
+    });
+
+    document.getElementById('today-btn').addEventListener('click', function () {
+      document.getElementById('entry-date').value = todayStr();
+    });
+
+    document.getElementById('entry-partner').addEventListener('change', function (ev) {
+      if (ev.target.value === '__new__') {
+        ui.showNewPartnerForm = true;
+        document.getElementById('new-partner-form').classList.remove('hidden');
+        document.getElementById('new-partner-name').focus();
+      } else {
+        ui.showNewPartnerForm = false;
+        document.getElementById('new-partner-form').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('cancel-partner-btn').addEventListener('click', function () {
+      ui.showNewPartnerForm = false;
+      document.getElementById('new-partner-form').classList.add('hidden');
+      document.getElementById('new-partner-invoice').value = '';
+      document.getElementById('new-partner-name').value = '';
+      document.getElementById('entry-partner').value = '';
+    });
+
+    document.getElementById('add-partner-btn').addEventListener('click', function () {
+      var name = document.getElementById('new-partner-name').value.trim();
+      if (!name) { showToast('取引先名を入力してください'); return; }
+      var invoice = normalizeInvoiceNumber(document.getElementById('new-partner-invoice').value);
+      var partner = { id: uid('p'), name: name, invoiceNumber: invoice };
+      state.partners.push(partner);
+      saveState();
+      ui.showNewPartnerForm = false;
+      document.getElementById('new-partner-invoice').value = '';
+      document.getElementById('new-partner-name').value = '';
+      renderEntryTab();
+      renderPartnersTab();
+      document.getElementById('entry-partner').value = partner.id;
+      showToast('取引先を追加しました');
+    });
+
+    document.getElementById('save-entry-btn').addEventListener('click', function () {
+      var amount = parseAmount(amountInput.value);
+      if (amount <= 0) { showToast('金額を入力してください'); return; }
+      if (!ui.entryAccount) { showToast('科目を選択してください'); return; }
+
+      var date = document.getElementById('entry-date').value || todayStr();
+      var partnerSelect = document.getElementById('entry-partner');
+      var partnerId = partnerSelect.value === '__new__' ? '' : partnerSelect.value;
+      var description = document.getElementById('entry-description').value.trim();
+
+      state.entries.push({
+        id: uid('e'),
+        date: date,
+        type: ui.entryType,
+        account: ui.entryAccount,
+        partnerId: partnerId,
+        description: description,
+        amount: amount
+      });
+      saveState();
+
+      amountInput.value = '';
+      document.getElementById('entry-description').value = '';
+      partnerSelect.value = '';
+
+      render();
+      showToast('記帳を保存しました');
+    });
+  }
+
+  /* ---------- 仕訳帳タブ ---------- */
+  function renderJournalTab() {
+    document.getElementById('current-month-label').textContent = ui.journalAllPeriod ? '全期間' : formatMonthLabel(ui.journalMonth);
+    document.getElementById('toggle-all-period-btn').textContent = ui.journalAllPeriod ? '月別表示に戻す' : '全期間を表示';
+    document.getElementById('prev-month').disabled = ui.journalAllPeriod;
+    document.getElementById('next-month').disabled = ui.journalAllPeriod;
+
+    document.getElementById('journal-search').value = ui.journalKeyword;
+    document.getElementById('filter-type').value = ui.journalType;
+
+    var accountSelect = document.getElementById('filter-account');
+    var currentAccVal = ui.journalAccount;
+    var allAccounts = state.incomeAccounts.concat(state.expenseAccounts);
+    var accOptions = '<option value="all">科目：すべて</option>';
+    allAccounts.forEach(function (a) {
+      accOptions += '<option value="' + escapeHtml(a) + '">' + escapeHtml(a) + '</option>';
+    });
+    accountSelect.innerHTML = accOptions;
+    accountSelect.value = currentAccVal;
+
+    var entries = getEntriesWithBalance();
+
+    if (!ui.journalAllPeriod) {
+      entries = entries.filter(function (e) { return e.date.slice(0, 7) === ui.journalMonth; });
+    }
+    if (ui.journalType !== 'all') {
+      entries = entries.filter(function (e) { return e.type === ui.journalType; });
+    }
+    if (ui.journalAccount !== 'all') {
+      entries = entries.filter(function (e) { return e.account === ui.journalAccount; });
+    }
+    if (ui.journalKeyword) {
+      var kw = ui.journalKeyword.toLowerCase();
+      entries = entries.filter(function (e) {
+        var partner = getPartner(e.partnerId);
+        var haystack = (e.account + ' ' + e.description + ' ' + (partner ? partner.name : '')).toLowerCase();
+        return haystack.indexOf(kw) !== -1;
+      });
+    }
+
+    entries = entries.slice().reverse();
+
+    var list = document.getElementById('journal-list');
+    if (!entries.length) {
+      list.innerHTML = '<li class="empty-state" style="display:block; width:100%;">該当する記帳がありません</li>';
+      return;
+    }
+
+    list.innerHTML = entries.map(function (e) {
+      var partner = getPartner(e.partnerId);
+      var sign = e.type === 'income' ? '+' : '-';
+      var d = formatDateShort(e.date);
+      var subParts = [];
+      if (partner) subParts.push(partner.name);
+      if (e.description) subParts.push(e.description);
+      var subHtml = escapeHtml(subParts.join(' ・ '));
+      return '' +
+        '<li class="journal-item ' + e.type + '" data-id="' + e.id + '">' +
+          '<div class="journal-date-col">' +
+            '<span class="journal-date-md">' + d.md + '</span>' +
+            '<span class="journal-date-wd">(' + d.wd + ')</span>' +
+          '</div>' +
+          '<div class="journal-body">' +
+            '<div class="journal-row1">' +
+              '<span class="journal-account">' + escapeHtml(e.account) + '</span>' +
+              '<span class="journal-amount ' + e.type + '">' + sign + formatNumber(e.amount) + '</span>' +
+            '</div>' +
+            '<div class="journal-row2">' +
+              '<span class="journal-sub">' + subHtml + '</span>' +
+              '<span class="journal-balance">残高 ' + formatNumber(e.balance) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</li>';
+    }).join('');
+  }
+
+  function initJournalTab() {
+    document.getElementById('prev-month').addEventListener('click', function () {
+      ui.journalMonth = shiftMonth(ui.journalMonth, -1);
+      renderJournalTab();
+    });
+    document.getElementById('next-month').addEventListener('click', function () {
+      ui.journalMonth = shiftMonth(ui.journalMonth, 1);
+      renderJournalTab();
+    });
+    document.getElementById('toggle-all-period-btn').addEventListener('click', function () {
+      ui.journalAllPeriod = !ui.journalAllPeriod;
+      renderJournalTab();
+    });
+    document.getElementById('journal-search').addEventListener('input', function (ev) {
+      ui.journalKeyword = ev.target.value;
+      renderJournalTab();
+    });
+    document.getElementById('filter-type').addEventListener('change', function (ev) {
+      ui.journalType = ev.target.value;
+      renderJournalTab();
+    });
+    document.getElementById('filter-account').addEventListener('change', function (ev) {
+      ui.journalAccount = ev.target.value;
+      renderJournalTab();
+    });
+    document.getElementById('journal-list').addEventListener('click', function (ev) {
+      var item = ev.target.closest('.journal-item');
+      if (!item) return;
+      openEditEntryModal(item.dataset.id);
+    });
+  }
+
+  function openEditEntryModal(id) {
+    var entry = null;
+    for (var i = 0; i < state.entries.length; i++) {
+      if (state.entries[i].id === id) { entry = state.entries[i]; break; }
+    }
+    if (!entry) return;
+
+    function accountOptionsHtml(type) {
+      var list = type === 'income' ? state.incomeAccounts : state.expenseAccounts;
+      return list.map(function (a) {
+        var sel = a === entry.account ? ' selected' : '';
+        return '<option value="' + escapeHtml(a) + '"' + sel + '>' + escapeHtml(a) + '</option>';
+      }).join('');
+    }
+
+    var partnerOptions = '<option value="">（取引先なし）</option>' + state.partners.map(function (p) {
+      var sel = p.id === entry.partnerId ? ' selected' : '';
+      return '<option value="' + p.id + '"' + sel + '>' + escapeHtml(p.name) + '</option>';
+    }).join('');
+
+    var body = '' +
+      '<div class="toggle-group" id="edit-type-toggle">' +
+        '<button type="button" class="toggle-btn expense' + (entry.type === 'expense' ? ' active' : '') + '" data-type="expense">支出（出金）</button>' +
+        '<button type="button" class="toggle-btn income' + (entry.type === 'income' ? ' active' : '') + '" data-type="income">収入（入金）</button>' +
+      '</div>' +
+      '<div class="field-group"><span class="field-label">日付</span><input type="date" id="edit-date" value="' + entry.date + '"></div>' +
+      '<div class="field-group"><span class="field-label">金額</span><div class="amount-field"><span class="yen">¥</span><input type="text" inputmode="numeric" id="edit-amount" value="' + formatNumber(entry.amount) + '"></div></div>' +
+      '<div class="field-group"><span class="field-label">科目</span><select id="edit-account">' + accountOptionsHtml(entry.type) + '</select></div>' +
+      '<div class="field-group"><span class="field-label">取引先</span><select id="edit-partner">' + partnerOptions + '</select></div>' +
+      '<div class="field-group"><span class="field-label">適用（メモ）</span><input type="text" id="edit-description" value="' + escapeHtml(entry.description) + '"></div>' +
+      '<button type="button" class="danger-btn" id="edit-delete-btn">この記帳を削除する</button>';
+
+    var editType = entry.type;
+
+    openModal('記帳を編集', body, function () {
+      var amount = parseAmount(document.getElementById('edit-amount').value);
+      if (amount <= 0) { showToast('金額を入力してください'); return false; }
+      entry.date = document.getElementById('edit-date').value || entry.date;
+      entry.type = editType;
+      entry.account = document.getElementById('edit-account').value;
+      entry.partnerId = document.getElementById('edit-partner').value;
+      entry.description = document.getElementById('edit-description').value.trim();
+      entry.amount = amount;
+      saveState();
+      render();
+      showToast('記帳を更新しました');
+    });
+
+    document.querySelectorAll('#edit-type-toggle .toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        editType = btn.dataset.type;
+        document.querySelectorAll('#edit-type-toggle .toggle-btn').forEach(function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        document.getElementById('edit-account').innerHTML = accountOptionsHtml(editType);
+      });
+    });
+
+    var editAmountInput = document.getElementById('edit-amount');
+    editAmountInput.addEventListener('input', function () {
+      var num = parseAmount(editAmountInput.value);
+      editAmountInput.value = num ? formatNumber(num) : '';
+    });
+
+    document.getElementById('edit-delete-btn').addEventListener('click', function () {
+      if (confirm('この記帳を削除します。よろしいですか？')) {
+        state.entries = state.entries.filter(function (e) { return e.id !== id; });
+        saveState();
+        document.getElementById('modal-cancel').click();
+        render();
+        showToast('記帳を削除しました');
+      }
+    });
+  }
+
+  /* ---------- 科目設定タブ ---------- */
+  function renderAccountsTab() {
+    renderAccountList('income-accounts-list', 'incomeAccounts');
+    renderAccountList('expense-accounts-list', 'expenseAccounts');
+    renderDescriptionsList();
+  }
+
+  function renderAccountList(containerId, key) {
+    var container = document.getElementById(containerId);
+    var accounts = state[key];
+    if (!accounts.length) {
+      container.innerHTML = '<li class="empty-state" style="display:block; width:100%;">科目が登録されていません</li>';
+      return;
+    }
+    container.innerHTML = accounts.map(function (acc, idx) {
+      return '' +
+        '<li>' +
+          '<span>' + escapeHtml(acc) + '</span>' +
+          '<div class="entry-actions">' +
+            '<button class="icon-btn" data-action="edit" data-key="' + key + '" data-index="' + idx + '" type="button">' + ICON_EDIT + '</button>' +
+            '<button class="icon-btn" data-action="delete" data-key="' + key + '" data-index="' + idx + '" type="button">' + ICON_DELETE + '</button>' +
+          '</div>' +
+        '</li>';
+    }).join('');
+  }
+
+  function initAccountsTab() {
+    document.getElementById('add-income-account-btn').addEventListener('click', function () {
+      addAccount('incomeAccounts', 'new-income-account');
+    });
+    document.getElementById('add-expense-account-btn').addEventListener('click', function () {
+      addAccount('expenseAccounts', 'new-expense-account');
+    });
+    document.getElementById('income-accounts-list').addEventListener('click', handleAccountListClick);
+    document.getElementById('expense-accounts-list').addEventListener('click', handleAccountListClick);
+    initDescriptionsSection();
+  }
+
+  function addAccount(key, inputId) {
+    var input = document.getElementById(inputId);
+    var name = input.value.trim();
+    if (!name) { showToast('科目名を入力してください'); return; }
+    if (state[key].indexOf(name) !== -1) { showToast('同じ名前の科目が既にあります'); return; }
+    state[key].push(name);
+    saveState();
+    input.value = '';
+    render();
+    showToast('科目を追加しました');
+  }
+
+  function handleAccountListClick(ev) {
+    var btn = ev.target.closest('.icon-btn');
+    if (!btn) return;
+    var key = btn.dataset.key;
+    var idx = parseInt(btn.dataset.index, 10);
+    var oldName = state[key][idx];
+
+    if (btn.dataset.action === 'edit') {
+      var body = '<div class="field-group"><span class="field-label">科目名</span><input type="text" id="edit-account-name" value="' + escapeHtml(oldName) + '"></div>';
+      openModal('科目名を編集', body, function () {
+        var newName = document.getElementById('edit-account-name').value.trim();
+        if (!newName) { showToast('科目名を入力してください'); return false; }
+        state[key][idx] = newName;
+        state.entries.forEach(function (e) { if (e.account === oldName) e.account = newName; });
+        saveState();
+        render();
+        showToast('科目名を更新しました');
+      });
+    } else if (btn.dataset.action === 'delete') {
+      var inUse = state.entries.some(function (e) { return e.account === oldName; });
+      var msg = inUse
+        ? '「' + oldName + '」は既に記帳で使われています。削除すると記帳タブの選択肢からは消えますが、過去の記帳の科目名はそのまま残ります。続けますか？'
+        : '「' + oldName + '」を削除します。よろしいですか？';
+      if (confirm(msg)) {
+        state[key].splice(idx, 1);
+        saveState();
+        render();
+        showToast('科目を削除しました');
+      }
+    }
+  }
+
+  function renderDescriptionsList() {
+    var container = document.getElementById('descriptions-list');
+    if (!state.descriptions.length) {
+      container.innerHTML = '<li class="empty-state" style="display:block; width:100%;">よく使う摘要が登録されていません</li>';
+      return;
+    }
+    container.innerHTML = state.descriptions.map(function (desc, idx) {
+      return '' +
+        '<li>' +
+          '<span>' + escapeHtml(desc) + '</span>' +
+          '<div class="entry-actions">' +
+            '<button class="icon-btn" data-action="edit" data-index="' + idx + '" type="button">' + ICON_EDIT + '</button>' +
+            '<button class="icon-btn" data-action="delete" data-index="' + idx + '" type="button">' + ICON_DELETE + '</button>' +
+          '</div>' +
+        '</li>';
+    }).join('');
+  }
+
+  function initDescriptionsSection() {
+    document.getElementById('add-description-btn').addEventListener('click', function () {
+      var input = document.getElementById('new-description');
+      var name = input.value.trim();
+      if (!name) { showToast('摘要を入力してください'); return; }
+      if (state.descriptions.indexOf(name) !== -1) { showToast('同じ摘要が既にあります'); return; }
+      state.descriptions.push(name);
+      saveState();
+      input.value = '';
+      render();
+      showToast('摘要を追加しました');
+    });
+    document.getElementById('descriptions-list').addEventListener('click', handleDescriptionsListClick);
+  }
+
+  function handleDescriptionsListClick(ev) {
+    var btn = ev.target.closest('.icon-btn');
+    if (!btn) return;
+    var idx = parseInt(btn.dataset.index, 10);
+    var oldDesc = state.descriptions[idx];
+
+    if (btn.dataset.action === 'edit') {
+      var body = '<div class="field-group"><span class="field-label">摘要</span><input type="text" id="edit-description-name" value="' + escapeHtml(oldDesc) + '"></div>';
+      openModal('摘要を編集', body, function () {
+        var newDesc = document.getElementById('edit-description-name').value.trim();
+        if (!newDesc) { showToast('摘要を入力してください'); return false; }
+        state.descriptions[idx] = newDesc;
+        saveState();
+        render();
+        showToast('摘要を更新しました');
+      });
+    } else if (btn.dataset.action === 'delete') {
+      if (confirm('「' + oldDesc + '」を削除します。よろしいですか？')) {
+        state.descriptions.splice(idx, 1);
+        saveState();
+        render();
+        showToast('摘要を削除しました');
+      }
+    }
+  }
+
+  /* ---------- 取引先タブ ---------- */
+  function renderPartnersTab() {
+    var container = document.getElementById('partners-list');
+    if (!state.partners.length) {
+      container.innerHTML = '<li class="empty-state" style="display:block; width:100%;">取引先が登録されていません</li>';
+      return;
+    }
+    container.innerHTML = state.partners.map(function (p, idx) {
+      var invoiceLabel = p.invoiceNumber ? 'インボイス登録番号: ' + escapeHtml(p.invoiceNumber) : '登録番号未登録';
+      return '' +
+        '<li>' +
+          '<div class="entry-meta">' +
+            '<span class="entry-account">' + escapeHtml(p.name) + '</span>' +
+            '<span class="entry-desc">' + invoiceLabel + '</span>' +
+          '</div>' +
+          '<div class="entry-actions">' +
+            '<button class="icon-btn" data-action="edit" data-index="' + idx + '" type="button">' + ICON_EDIT + '</button>' +
+            '<button class="icon-btn" data-action="delete" data-index="' + idx + '" type="button">' + ICON_DELETE + '</button>' +
+          '</div>' +
+        '</li>';
+    }).join('');
+  }
+
+  function initPartnersTab() {
+    document.getElementById('add-partner-direct-btn').addEventListener('click', function () {
+      var nameInput = document.getElementById('new-partner-name-direct');
+      var invoiceInput = document.getElementById('new-partner-invoice-direct');
+      var name = nameInput.value.trim();
+      if (!name) { showToast('取引先名を入力してください'); return; }
+      var invoice = normalizeInvoiceNumber(invoiceInput.value);
+      state.partners.push({ id: uid('p'), name: name, invoiceNumber: invoice });
+      saveState();
+      nameInput.value = '';
+      invoiceInput.value = '';
+      render();
+      showToast('取引先を追加しました');
+    });
+
+    document.getElementById('partners-list').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.icon-btn');
+      if (!btn) return;
+      var idx = parseInt(btn.dataset.index, 10);
+      var partner = state.partners[idx];
+
+      if (btn.dataset.action === 'edit') {
+        var body = '' +
+          '<div class="field-group"><span class="field-label">取引先名</span><input type="text" id="edit-partner-name" value="' + escapeHtml(partner.name) + '"></div>' +
+          '<div class="field-group"><span class="field-label">インボイス登録番号</span><input type="text" id="edit-partner-invoice" value="' + escapeHtml(partner.invoiceNumber) + '" placeholder="Tは省略可"></div>';
+        openModal('取引先を編集', body, function () {
+          var name = document.getElementById('edit-partner-name').value.trim();
+          if (!name) { showToast('取引先名を入力してください'); return false; }
+          partner.name = name;
+          partner.invoiceNumber = normalizeInvoiceNumber(document.getElementById('edit-partner-invoice').value);
+          saveState();
+          render();
+          showToast('取引先を更新しました');
+        });
+      } else if (btn.dataset.action === 'delete') {
+        var inUse = state.entries.some(function (e) { return e.partnerId === partner.id; });
+        var msg = inUse
+          ? '「' + partner.name + '」は記帳で使用されています。削除すると該当の記帳では取引先が空欄になります。続けますか？'
+          : '「' + partner.name + '」を削除します。よろしいですか？';
+        if (confirm(msg)) {
+          state.entries.forEach(function (e) { if (e.partnerId === partner.id) e.partnerId = ''; });
+          state.partners.splice(idx, 1);
+          saveState();
+          render();
+          showToast('取引先を削除しました');
+        }
+      }
+    });
+  }
+
+  /* ---------- CSV出力タブ ---------- */
+  function renderCsvTab() {
+    document.querySelectorAll('#csv-format-toggle .toggle-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.format === ui.csvFormat);
+    });
+    if (!document.getElementById('csv-start-date').value) {
+      var month = todayStr().slice(0, 7);
+      document.getElementById('csv-start-date').value = month + '-01';
+      document.getElementById('csv-end-date').value = todayStr();
+    }
+  }
+
+  function initCsvTab() {
+    document.querySelectorAll('#csv-format-toggle .toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.csvFormat = btn.dataset.format;
+        renderCsvTab();
+        if (ui.csvRows) buildCsvPreview();
+      });
+    });
+    document.getElementById('csv-preview-btn').addEventListener('click', buildCsvPreview);
+    document.getElementById('csv-download-btn').addEventListener('click', downloadCsv);
+  }
+
+  function getEntriesInRange() {
+    var start = document.getElementById('csv-start-date').value;
+    var end = document.getElementById('csv-end-date').value;
+    return getEntriesWithBalance().filter(function (e) {
+      return (!start || e.date >= start) && (!end || e.date <= end);
+    });
+  }
+
+  function buildSummary(e) {
+    var partner = getPartner(e.partnerId);
+    var parts = [];
+    if (partner) parts.push(partner.name);
+    if (e.description) parts.push(e.description);
+    return parts.join(' ');
+  }
+
+  function buildTkcRow(e) {
+    var cash = state.meta.cashAccountName;
+    var summary = buildSummary(e);
+    if (e.type === 'income') {
+      return [e.date, cash, e.account, String(e.amount), summary];
+    }
+    return [e.date, e.account, cash, String(e.amount), summary];
+  }
+
+  function mfHeader() {
+    return ['取引No', '取引日', '借方勘定科目', '借方補助科目', '借方部門', '借方取引先', '借方税区分', '借方インボイス',
+      '借方金額(円)', '借方税額', '貸方勘定科目', '貸方補助科目', '貸方部門', '貸方取引先', '貸方税区分', '貸方インボイス',
+      '貸方金額(円)', '貸方税額', '摘要', '仕訳メモ', 'タグ', 'MF仕訳タイプ', '決算整理仕訳', '作成日時', '作成者'];
+  }
+
+  function buildMfRow(e, idx) {
+    var cash = state.meta.cashAccountName;
+    var partner = getPartner(e.partnerId);
+    var partnerName = partner ? partner.name : '';
+    var invoiceNo = partner ? partner.invoiceNumber : '';
+    var debit = e.type === 'income' ? cash : e.account;
+    var credit = e.type === 'income' ? e.account : cash;
+    return [
+      String(idx + 1), e.date,
+      debit, '', '', partnerName, '対象外', invoiceNo, String(e.amount), '0',
+      credit, '', '', partnerName, '対象外', invoiceNo, String(e.amount), '0',
+      e.description, '', '', '', '', '', ''
+    ];
+  }
+
+  function buildCsvPreview() {
+    var entries = getEntriesInRange();
+    ui.csvRows = entries;
+    var card = document.getElementById('csv-preview-card');
+    card.classList.remove('hidden');
+    document.getElementById('csv-preview-count').textContent = entries.length;
+
+    var table = document.getElementById('csv-preview-table');
+    if (!entries.length) {
+      table.innerHTML = '<tr><td class="empty-state">対象期間に記帳がありません</td></tr>';
+      return;
+    }
+
+    var header, rows;
+    if (ui.csvFormat === 'tkc') {
+      header = ['伝票日付', '借方科目', '貸方科目', '金額', '摘要'];
+      rows = entries.map(buildTkcRow);
+    } else {
+      header = mfHeader();
+      rows = entries.map(buildMfRow);
+    }
+
+    var thead = '<thead><tr>' + header.map(function (h) { return '<th>' + escapeHtml(h) + '</th>'; }).join('') + '</tr></thead>';
+    var tbody = '<tbody>' + rows.map(function (r) {
+      return '<tr>' + r.map(function (c) { return '<td>' + escapeHtml(c) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+    table.innerHTML = thead + tbody;
+  }
+
+  function toCsvField(value) {
+    var s = String(value == null ? '' : value);
+    if (/[",\n]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function downloadCsv() {
+    if (!ui.csvRows || !ui.csvRows.length) { showToast('先にプレビューを表示してください'); return; }
+
+    var header, rows;
+    if (ui.csvFormat === 'tkc') {
+      header = ['伝票日付', '借方科目', '貸方科目', '金額', '摘要'];
+      rows = ui.csvRows.map(buildTkcRow);
+    } else {
+      header = mfHeader();
+      rows = ui.csvRows.map(buildMfRow);
+    }
+
+    var lines = [header].concat(rows).map(function (r) {
+      return r.map(toCsvField).join(',');
+    }).join('\r\n');
+
+    var blob = new Blob(['﻿' + lines], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var formatName = ui.csvFormat === 'tkc' ? 'TKC' : 'MF';
+    a.href = url;
+    a.download = 'CASHBOOK_' + formatName + '_' + todayStr() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('CSVをダウンロードしました');
+  }
+
+  /* ---------- 設定タブ ---------- */
+  function renderSettingsTab() {
+    document.getElementById('setting-client-name').value = state.meta.clientName;
+    document.getElementById('setting-cash-account-name').value = state.meta.cashAccountName;
+    document.getElementById('setting-fiscal-start-date').value = state.meta.fiscalStartDate;
+    document.getElementById('setting-opening-balance').value = formatNumber(state.meta.openingBalance);
+  }
+
+  function initSettingsTab() {
+    var openingBalanceInput = document.getElementById('setting-opening-balance');
+    openingBalanceInput.addEventListener('input', function () {
+      var num = parseAmount(openingBalanceInput.value);
+      openingBalanceInput.value = num ? formatNumber(num) : '';
+    });
+
+    document.getElementById('save-settings-btn').addEventListener('click', function () {
+      state.meta.clientName = document.getElementById('setting-client-name').value.trim() || '顧問先名未設定';
+      state.meta.cashAccountName = document.getElementById('setting-cash-account-name').value.trim() || '現金';
+      state.meta.fiscalStartDate = document.getElementById('setting-fiscal-start-date').value || state.meta.fiscalStartDate;
+      state.meta.openingBalance = parseAmount(openingBalanceInput.value);
+      saveState();
+      render();
+      showToast('設定を保存しました');
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', function () {
+      var json = JSON.stringify(state, null, 2);
+      var blob = new Blob([json], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'cashbook_backup_' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('バックアップを書き出しました');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', function (ev) {
+      var file = ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var parsed = JSON.parse(reader.result);
+          if (!confirm('現在のデータを上書きして読み込みます。よろしいですか？')) return;
+          state = mergeWithDefaults(parsed);
+          saveState();
+          render();
+          showToast('バックアップを読み込みました');
+        } catch (e) {
+          showToast('読み込みに失敗しました（JSON形式エラー）');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    });
+
+    document.getElementById('reset-data-btn').addEventListener('click', function () {
+      if (!confirm('全データを初期化します。この操作は取り消せません。よろしいですか？')) return;
+      state = defaultData();
+      saveState();
+      render();
+      showToast('データを初期化しました');
+    });
+  }
+
+  /* =========================================================
+     初期化
+  ========================================================= */
+  function initNav() {
+    document.querySelectorAll('.nav-item').forEach(function (btn) {
+      btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
+    });
+  }
+
+  function init() {
+    initNav();
+    initEntryTab();
+    initJournalTab();
+    initAccountsTab();
+    initPartnersTab();
+    initCsvTab();
+    initSettingsTab();
+
+    document.getElementById('entry-date').value = todayStr();
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>
